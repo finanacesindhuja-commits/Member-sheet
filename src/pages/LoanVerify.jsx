@@ -181,7 +181,7 @@ export default function LoanVerify() {
         let savingAmount = 0;
 
         if (isSaving) {
-          weeks = 15;
+          weeks = loanAmt === 13000 ? 20 : (loanAmt === 15000 ? 25 : 15);
           emiAmount = 890;
           savingAmount = Number(loanData.saving_per_week) || 100;
           emi = emiAmount + savingAmount; // 990

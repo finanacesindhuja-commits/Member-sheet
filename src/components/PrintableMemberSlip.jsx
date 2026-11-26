@@ -19,13 +19,22 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
     13000: { weeks: 18, emi: 990 },
     15000: { weeks: 22, emi: 1100 },
   };
+
+  // Dedicated saving plan standards (10k -> 15 wks, 13k -> 20 wks, 15k -> 25 wks)
+  const SAVING_STANDARDS = {
+    10000: { weeks: 15, emi: 890, saving: 100, total: 990 },
+    13000: { weeks: 20, emi: 890, saving: 100, total: 990 },
+    15000: { weeks: 25, emi: 890, saving: 100, total: 990 },
+  };
+
   const loanAmount = Number(member.amount_sanctioned) || 0;
+  const savingStandard = SAVING_STANDARDS[loanAmount] || { weeks: 15, emi: 890, saving: 100, total: 990 };
   const standardScheme = SCHEME_STANDARDS[loanAmount];
 
-  // Total weeks: schedules length > 0, or saving scheme (15), or standard scheme
+  // Total weeks: schedules length > 0, or saving scheme (15 for 10k, 20 for 13k, 23 for 15k), or standard scheme
   const totalWeeks = schedules.length > 0 
     ? schedules.length 
-    : (isSavingPlan ? 15 : (standardScheme ? standardScheme.weeks : 16));
+    : (isSavingPlan ? savingStandard.weeks : (standardScheme ? standardScheme.weeks : 16));
 
   // Use actual schedules, fallback to empty array of totalWeeks length
   const rows = schedules.length > 0 ? schedules : Array.from({ length: totalWeeks });
@@ -41,19 +50,19 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
 
   // Saving amount per week
   const savingPerWeek = isSavingPlan 
-    ? (Number(member.saving_per_week) || (schedules[0]?.saving_amount ? Number(schedules[0].saving_amount) : 100))
+    ? (Number(member.saving_per_week) || (schedules[0]?.saving_amount ? Number(schedules[0].saving_amount) : savingStandard.saving))
     : 0;
 
   // Dynamic scaling classes based on number of weeks to prevent A4 print cutoff
   const isCompact = totalWeeks > 12;
   const isSuperCompact = totalWeeks > 16;
 
-  const containerPadding = isSuperCompact ? 'p-3' : isCompact ? 'p-3.5' : 'p-4';
-  const rowHeight = isSuperCompact ? 'h-[23px]' : isCompact ? 'h-[26px]' : 'h-8';
-  const cellPadding = isSuperCompact ? 'py-[1px] px-1' : isCompact ? 'py-0.5 px-1' : 'py-1 px-2';
-  const tableFontSize = isSuperCompact ? 'text-[9.5px]' : isCompact ? 'text-[10px]' : 'text-[11px]';
+  const containerPadding = isSuperCompact ? 'p-2.5' : isCompact ? 'p-3.5' : 'p-4';
+  const rowHeight = isSuperCompact ? (totalWeeks > 20 ? 'h-[20px]' : 'h-[22px]') : isCompact ? 'h-[26px]' : 'h-8';
+  const cellPadding = isSuperCompact ? 'py-[0.5px] px-1' : isCompact ? 'py-0.5 px-1' : 'py-1 px-2';
+  const tableFontSize = isSuperCompact ? (totalWeeks > 20 ? 'text-[8.5px]' : 'text-[9.5px]') : isCompact ? 'text-[10px]' : 'text-[11px]';
   const numberFontSize = isSuperCompact ? 'text-xs' : 'text-sm';
-  const emiFontSize = isSuperCompact ? 'text-xs' : isCompact ? 'text-xs font-black' : 'text-sm';
+  const emiFontSize = isSuperCompact ? 'text-xs font-black' : isCompact ? 'text-xs font-black' : 'text-sm';
   
   const headerSpacing = isSuperCompact ? 'pb-1 mb-1' : isCompact ? 'pb-1.5 mb-1.5' : 'pb-2 mb-2';
   const logoSize = isSuperCompact ? 'w-16 h-16' : 'w-20 h-20';
@@ -63,8 +72,8 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
   const infoGridFontSize = isSuperCompact ? 'text-[10px]' : 'text-[11px]';
   const titleMargin = isSuperCompact ? 'mb-1' : isCompact ? 'mb-1.5' : 'mb-3';
   const footerMargin = isSuperCompact ? 'mt-0.5 pt-0.5' : 'mt-1 pt-1';
-  const photoHeight = isSuperCompact ? 'w-24 h-28' : isCompact ? 'w-26 h-30' : 'w-28 h-32';
-  const qrCodeSize = isSuperCompact ? 130 : isCompact ? 140 : 160;
+  const photoHeight = isSuperCompact ? 'w-22 h-26' : isCompact ? 'w-26 h-30' : 'w-28 h-32';
+  const qrCodeSize = isSuperCompact ? 120 : isCompact ? 140 : 160;
 
   return (
     <div className={`${containerPadding} w-[210mm] mx-auto bg-white text-black font-sans box-border relative ${isPreview ? 'shadow-2xl border border-gray-300' : 'print-only h-[296mm] overflow-hidden'}`}>
@@ -179,13 +188,17 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
             const isSchedule = sch && sch.scheduled_date;
 
             if (isSavingPlan) {
-              const totalWeekly = isSchedule && sch.amount ? Number(sch.amount) : 990;
-              const savingAmt = isSchedule && sch.saving_amount !== undefined && sch.saving_amount !== null
+              const savingAmt = isSchedule && sch.saving_amount !== undefined && sch.saving_amount !== null && Number(sch.saving_amount) > 0
                 ? Number(sch.saving_amount)
                 : savingPerWeek;
-              const emiAmt = isSchedule && sch.emi_amount ? Number(sch.emi_amount) : (totalWeekly - savingAmt);
-              const principal = isSchedule ? principalPerWeek : null;
-              const interest = isSchedule && emiAmt ? (emiAmt - principalPerWeek) : null;
+              const emiAmt = isSchedule && sch.emi_amount && Number(sch.emi_amount) > 0
+                ? Number(sch.emi_amount)
+                : (savingStandard.emi || 890);
+              const totalWeekly = isSchedule && sch.amount && Number(sch.amount) > 0
+                ? Number(sch.amount)
+                : (emiAmt + savingAmt);
+              const principal = isSchedule ? principalPerWeek : (isPreview ? principalPerWeek : null);
+              const interest = (isSchedule || isPreview) && emiAmt ? Math.max(0, emiAmt - principalPerWeek) : null;
 
               return (
                 <tr key={index} className={rowHeight}>
