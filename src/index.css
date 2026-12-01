@@ -12,20 +12,31 @@ body {
 
 @media print {
   @page {
-    margin: 0;
+    margin: 5mm;
     size: A4 portrait;
   }
-  body {
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
     background-color: white !important;
     color: black !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   /* Hide UI on print */
   .no-print {
     display: none !important;
   }
-  /* Show slip only on print */
+  /* Show slip only on print — fit exact printable A4 width without right-side cutoff */
   .print-only {
     display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 287mm !important;
+    margin: 0 auto !important;
+    overflow: hidden !important;
   }
   .print-break-inside-avoid {
     break-inside: avoid;

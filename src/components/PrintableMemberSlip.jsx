@@ -76,26 +76,27 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
   const isSuperCompact = totalWeeks > 16;
   const isUltraCompact = totalWeeks > 20;
 
-  const containerPadding = isUltraCompact ? 'p-2' : isSuperCompact ? 'p-2.5' : isCompact ? 'p-3.5' : 'p-4';
-  const rowHeight = isUltraCompact ? 'h-[18px]' : isSuperCompact ? 'h-[22px]' : isCompact ? 'h-[26px]' : 'h-8';
-  const cellPadding = isUltraCompact ? 'py-0 px-1' : isSuperCompact ? 'py-[0.5px] px-1' : isCompact ? 'py-0.5 px-1' : 'py-1 px-2';
-  const tableFontSize = isUltraCompact ? 'text-[8.5px] leading-tight' : isSuperCompact ? 'text-[9.5px]' : isCompact ? 'text-[10px]' : 'text-[11px]';
-  const numberFontSize = isUltraCompact ? 'text-[10px]' : isSuperCompact ? 'text-xs' : 'text-sm';
-  const emiFontSize = isUltraCompact ? 'text-[10px] font-black' : isSuperCompact ? 'text-xs font-black' : isCompact ? 'text-xs font-black' : 'text-sm';
+  const containerPadding = isUltraCompact ? 'p-1.5' : isSuperCompact ? 'p-2.5' : isCompact ? 'p-3.5' : 'p-4';
+  const rowHeight = isUltraCompact ? 'h-[19px]' : isSuperCompact ? 'h-[22px]' : isCompact ? 'h-[26px]' : 'h-8';
+  const cellPadding = isUltraCompact ? 'py-[1px] px-1' : isSuperCompact ? 'py-[0.5px] px-1' : isCompact ? 'py-0.5 px-1' : 'py-1 px-2';
+  const tableFontSize = isUltraCompact ? 'text-[9px] leading-tight' : isSuperCompact ? 'text-[9.5px]' : isCompact ? 'text-[10px]' : 'text-[11px]';
+  const numberFontSize = isUltraCompact ? 'text-[9.5px]' : isSuperCompact ? 'text-xs' : 'text-sm';
+  const emiFontSize = isUltraCompact ? 'text-[9.5px] font-black' : isSuperCompact ? 'text-xs font-black' : isCompact ? 'text-xs font-black' : 'text-sm';
   
-  const headerSpacing = isUltraCompact ? 'pb-0.5 mb-0.5 min-h-[54px]' : isSuperCompact ? 'pb-1 mb-1 min-h-[70px]' : isCompact ? 'pb-1.5 mb-1.5 min-h-[70px]' : 'pb-2 mb-2 min-h-[70px]';
-  const logoSize = isUltraCompact ? 'w-14 h-14' : isSuperCompact ? 'w-16 h-16' : 'w-20 h-20';
-  const infoGridMargin = isUltraCompact ? '-mt-2' : isSuperCompact ? '-mt-4' : '-mt-4';
-  const infoGridPadding = isUltraCompact ? 'p-1.5 mb-0.5' : isSuperCompact ? 'p-2 mb-1' : isCompact ? 'p-2.5 mb-1.5' : 'p-3 mb-2';
+  const headerSpacing = isUltraCompact ? 'pb-0.5 mb-0.5 min-h-[48px]' : isSuperCompact ? 'pb-1 mb-1 min-h-[70px]' : isCompact ? 'pb-1.5 mb-1.5 min-h-[70px]' : 'pb-2 mb-2 min-h-[70px]';
+  const logoSize = isUltraCompact ? 'w-12 h-12' : isSuperCompact ? 'w-16 h-16' : 'w-20 h-20';
+  const infoGridMargin = isUltraCompact ? '-mt-1' : isSuperCompact ? '-mt-4' : '-mt-4';
+  const infoGridPadding = isUltraCompact ? 'p-1.5 mb-1' : isSuperCompact ? 'p-2 mb-1' : isCompact ? 'p-2.5 mb-1.5' : 'p-3 mb-2';
   const infoGridGapY = isUltraCompact ? 'gap-y-1' : isSuperCompact ? 'gap-y-1.5' : isCompact ? 'gap-y-2' : 'gap-y-3';
   const infoGridFontSize = isUltraCompact ? 'text-[9.5px]' : isSuperCompact ? 'text-[10px]' : 'text-[11px]';
-  const titleMargin = isUltraCompact ? 'mb-0.5 text-xs' : isSuperCompact ? 'mb-1 text-sm' : isCompact ? 'mb-1.5 text-sm' : 'mb-3 text-sm';
-  const footerMargin = isUltraCompact ? 'mt-0.5 pt-0.5 leading-tight' : isSuperCompact ? 'mt-0.5 pt-0.5' : 'mt-1 pt-1';
-  const photoHeight = isUltraCompact ? 'w-20 h-24' : isSuperCompact ? 'w-22 h-26' : isCompact ? 'w-26 h-30' : 'w-28 h-32';
-  const qrCodeSize = isUltraCompact ? 100 : isSuperCompact ? 120 : isCompact ? 140 : 160;
+  const infoValueSize = isUltraCompact ? 'text-xs leading-tight' : isSuperCompact ? 'text-sm leading-tight' : 'text-base leading-tight';
+  const titleMargin = isUltraCompact ? 'mb-0.5 text-[11px]' : isSuperCompact ? 'mb-1 text-sm' : isCompact ? 'mb-1.5 text-sm' : 'mb-3 text-sm';
+  const footerMargin = isUltraCompact ? 'mt-1 pt-0.5 leading-tight' : isSuperCompact ? 'mt-0.5 pt-0.5' : 'mt-1 pt-1';
+  const photoHeight = isUltraCompact ? 'w-18 h-22' : isSuperCompact ? 'w-22 h-26' : isCompact ? 'w-26 h-30' : 'w-28 h-32';
+  const qrCodeSize = isUltraCompact ? 92 : isSuperCompact ? 120 : isCompact ? 140 : 160;
 
   return (
-    <div className={`${containerPadding} w-[210mm] mx-auto bg-white text-black font-sans box-border relative ${isPreview ? 'shadow-2xl border border-gray-300' : 'print-only h-[296mm] overflow-hidden'}`}>
+    <div className={`${containerPadding} ${isPreview ? 'w-[210mm] shadow-2xl border border-gray-300' : 'print-only w-full max-w-[210mm]'} mx-auto bg-white text-black font-sans box-border relative`}>
 
       {/* Header */}
       <div className={`flex items-center justify-center relative ${headerSpacing}`}>
@@ -104,7 +105,7 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
           <img src={logo} alt="Logo" className={`${logoSize} object-contain`} />
         </div>
 
-        <div className="text-center px-20">
+        <div className={`text-center ${isUltraCompact ? 'px-14' : 'px-20'}`}>
           <h1 className={`${isUltraCompact ? 'text-xl' : isSuperCompact ? 'text-2xl' : 'text-3xl'} font-black uppercase tracking-[0.2em] text-black`}>Sindhuja Finance</h1>
           <p className={`${isUltraCompact ? 'text-[8px]' : isSuperCompact ? 'text-[8.5px]' : 'text-[10px]'} font-bold text-gray-700 uppercase leading-relaxed max-w-[600px] mx-auto mt-0.5`}>
             NO-1/23,MAYILADUTHURAI ROAD, SENTHAMANGALAM,THIRUVARUR, 610001
@@ -114,45 +115,45 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
 
       {/* Member Info Grid */}
       <div className={`border-2 border-black bg-gray-50/30 rounded-sm ${infoGridPadding} ${infoGridMargin}`}>
-        <div className="flex justify-between items-start gap-8">
-          <div className={`flex-1 grid grid-cols-3 gap-x-6 ${infoGridGapY} ${infoGridFontSize}`}>
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Member Name</span>
-              <span className="font-black text-base">{member.member_name}</span>
+        <div className={`flex justify-between items-start ${isUltraCompact ? 'gap-4' : 'gap-8'}`}>
+          <div className={`flex-1 min-w-0 grid grid-cols-3 ${isUltraCompact ? 'gap-x-3' : 'gap-x-6'} ${infoGridGapY} ${infoGridFontSize}`}>
+            <div className="border-b border-gray-100 pb-0.5 min-w-0">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Member Name</span>
+              <span className={`font-black ${infoValueSize} block break-words`}>{member.member_name}</span>
             </div>
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Loan Amount</span>
-              <span className="font-black text-base">₹{Number(member.amount_sanctioned).toLocaleString()}</span>
+            <div className="border-b border-gray-100 pb-0.5">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Loan Amount</span>
+              <span className={`font-black ${infoValueSize}`}>₹{Number(member.amount_sanctioned).toLocaleString()}</span>
             </div>
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Center Name</span>
-              <span className="font-bold uppercase text-blue-800">{centerName || 'N/A'}</span>
+            <div className="border-b border-gray-100 pb-0.5 min-w-0">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Center Name</span>
+              <span className="font-bold uppercase text-blue-800 block break-words leading-tight">{centerName || 'N/A'}</span>
             </div>
 
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Member Mobile</span>
+            <div className="border-b border-gray-100 pb-0.5">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Member Mobile</span>
               <span className="font-bold">{member.mobile_no || 'N/A'}</span>
             </div>
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Nominee Mobile</span>
+            <div className="border-b border-gray-100 pb-0.5">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Nominee Mobile</span>
               <span className="font-bold">{member.nominee_mobile || 'N/A'}</span>
             </div>
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Disbursement Date</span>
-              <span className="font-bold">{member.credited_at ? new Date(member.credited_at).toLocaleDateString('en-GB') : 'N/A'}</span>
+            <div className="border-b border-gray-100 pb-0.5">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Disbursement Date</span>
+              <span className="font-bold">{member.credited_at ? new Date(member.credited_at).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' }) : 'N/A'}</span>
             </div>
 
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Collection Day</span>
+            <div className="border-b border-gray-100 pb-0.5">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Collection Day</span>
               <span className="font-bold uppercase text-blue-600">{collectionDay}</span>
             </div>
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Collection Time</span>
-              <div className="w-28 h-6 border border-black mt-1 rounded-sm bg-white"></div>
+            <div className="border-b border-gray-100 pb-0.5">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Collection Time</span>
+              <div className={`${isUltraCompact ? 'w-24 h-4 mt-0.5' : 'w-28 h-6 mt-1'} border border-black rounded-sm bg-white`}></div>
             </div>
-            <div className="border-b border-gray-100 pb-1">
-              <span className="font-bold block text-gray-800 uppercase text-[9px]">Member ID</span>
-              <span className="font-black text-base text-red-600">{member.member_no || member.id}</span>
+            <div className="border-b border-gray-100 pb-0.5">
+              <span className="font-bold block text-gray-800 uppercase text-[8.5px]">Member ID</span>
+              <span className={`font-black ${infoValueSize} text-red-600`}>{member.member_no || member.id}</span>
             </div>
           </div>
 
@@ -165,8 +166,8 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
                 <span className="text-[10px] text-gray-600 font-bold uppercase p-2 text-center leading-tight">Photo</span>
               )}
             </div>
-            <div className="mt-2 flex flex-col items-center">
-              <div className="border-b border-black w-28 mb-1"></div>
+            <div className={`${isUltraCompact ? 'mt-1' : 'mt-2'} flex flex-col items-center`}>
+              <div className={`border-b border-black ${isUltraCompact ? 'w-22' : 'w-28'} mb-0.5`}></div>
               <p className="text-[8px] font-black uppercase tracking-tighter">Member Signature</p>
             </div>
           </div>
@@ -176,29 +177,29 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
       <h3 className={`font-black text-black border-b-2 border-black inline-block uppercase tracking-widest ${titleMargin}`}>Collection Schedule</h3>
 
       {/* Collection Table */}
-      <table className={`w-full border-collapse border-2 border-black ${tableFontSize}`}>
+      <table className={`w-full table-fixed border-collapse border-2 border-black ${tableFontSize}`}>
         <thead>
           {isSavingPlan ? (
             <tr className="bg-gray-50">
-              <th className={`border-2 border-black text-center w-8 uppercase ${cellPadding}`}>No</th>
-              <th className={`border-2 border-black text-left w-20 uppercase ${cellPadding}`}>Date</th>
-              <th className={`border-2 border-black text-right w-16 uppercase font-black ${cellPadding}`}>Principal</th>
-              <th className={`border-2 border-black text-right w-14 uppercase font-black ${cellPadding}`}>Interest</th>
-              <th className={`border-2 border-black text-right w-16 uppercase font-black ${cellPadding}`}>EMI</th>
-              <th className={`border-2 border-black text-right w-16 uppercase font-black text-emerald-800 ${cellPadding}`}>Saving</th>
-              <th className={`border-2 border-black text-right w-20 uppercase font-black ${cellPadding}`}>Total Due</th>
-              <th className={`border-2 border-black text-center w-14 uppercase ${cellPadding}`}>Sign</th>
-              <th className={`border-2 border-black text-center uppercase ${cellPadding}`}>Remark</th>
+              <th className={`border-2 border-black text-center w-[5%] uppercase ${cellPadding}`}>No</th>
+              <th className={`border-2 border-black text-left w-[12%] uppercase ${cellPadding}`}>Date</th>
+              <th className={`border-2 border-black text-right w-[11%] uppercase font-black ${cellPadding}`}>Principal</th>
+              <th className={`border-2 border-black text-right w-[11%] uppercase font-black ${cellPadding}`}>Interest</th>
+              <th className={`border-2 border-black text-right w-[9%] uppercase font-black ${cellPadding}`}>EMI</th>
+              <th className={`border-2 border-black text-right w-[10%] uppercase font-black text-emerald-800 ${cellPadding}`}>Saving</th>
+              <th className={`border-2 border-black text-right w-[12%] uppercase font-black whitespace-nowrap ${cellPadding}`}>Total Due</th>
+              <th className={`border-2 border-black text-center w-[12%] uppercase ${cellPadding}`}>Sign</th>
+              <th className={`border-2 border-black text-center w-[18%] uppercase ${cellPadding}`}>Remark</th>
             </tr>
           ) : (
             <tr className="bg-gray-50">
-              <th className={`border-2 border-black text-center w-10 uppercase ${cellPadding}`}>No</th>
-              <th className={`border-2 border-black text-left w-24 uppercase ${cellPadding}`}>Date</th>
-              <th className={`border-2 border-black text-right w-20 uppercase font-black ${cellPadding}`}>Principal</th>
-              <th className={`border-2 border-black text-right w-20 uppercase font-black ${cellPadding}`}>Interest</th>
-              <th className={`border-2 border-black text-right w-24 uppercase font-black ${cellPadding}`}>Total EMI</th>
-              <th className={`border-2 border-black text-center w-20 uppercase ${cellPadding}`}>Sign</th>
-              <th className={`border-2 border-black text-center uppercase ${cellPadding}`}>Remark</th>
+              <th className={`border-2 border-black text-center w-[6%] uppercase ${cellPadding}`}>No</th>
+              <th className={`border-2 border-black text-left w-[14%] uppercase ${cellPadding}`}>Date</th>
+              <th className={`border-2 border-black text-right w-[13%] uppercase font-black ${cellPadding}`}>Principal</th>
+              <th className={`border-2 border-black text-right w-[13%] uppercase font-black ${cellPadding}`}>Interest</th>
+              <th className={`border-2 border-black text-right w-[14%] uppercase font-black whitespace-nowrap ${cellPadding}`}>Total EMI</th>
+              <th className={`border-2 border-black text-center w-[16%] uppercase ${cellPadding}`}>Sign</th>
+              <th className={`border-2 border-black text-center w-[24%] uppercase ${cellPadding}`}>Remark</th>
             </tr>
           )}
         </thead>
@@ -313,19 +314,19 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
           <p className="text-[7px] font-black mt-0.5 uppercase">Scan for Details</p>
         </div>
 
-        <div className="flex-1 text-right flex flex-col justify-end pt-4 relative">
-          <p className="font-black italic mb-2">Verified & Authorized by</p>
+        <div className={`flex-1 min-w-0 text-right flex flex-col justify-end ${isUltraCompact ? 'pt-1' : 'pt-4'} relative`}>
+          <p className={`font-black italic ${isUltraCompact ? 'mb-1' : 'mb-2'}`}>Verified & Authorized by</p>
           <div className="flex justify-end items-center relative">
             {/* Company Seal - Positioned behind */}
             <div className="absolute right-4 bottom-0 opacity-20 pointer-events-none">
-              <div className="w-24 h-24 border-4 border-double border-gray-400 rounded-full flex items-center justify-center text-[10px] text-gray-600 font-bold uppercase text-center p-4 transform -rotate-12">
+              <div className={`${isUltraCompact ? 'w-16 h-16 text-[8px] p-2' : 'w-24 h-24 text-[10px] p-4'} border-4 border-double border-gray-400 rounded-full flex items-center justify-center text-gray-600 font-bold uppercase text-center transform -rotate-12`}>
                 Company Seal
               </div>
             </div>
 
             <div className="flex flex-col items-end z-10">
-              <div className="border-b border-black w-48 mb-1"></div>
-              <p className="text-[10px] font-black uppercase tracking-wider">Sindhuja Finance Management</p>
+              <div className={`border-b border-black ${isUltraCompact ? 'w-36' : 'w-48'} mb-1`}></div>
+              <p className={`${isUltraCompact ? 'text-[8.5px]' : 'text-[10px]'} font-black uppercase tracking-wider`}>Sindhuja Finance Management</p>
             </div>
           </div>
         </div>
