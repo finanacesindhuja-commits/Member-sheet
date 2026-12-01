@@ -13,12 +13,24 @@ export default function LoanVerify() {
     fetchLoanDetails();
   }, [loanId]);
 
+  const parseLocalDate = (dateVal) => {
+    if (!dateVal) return null;
+    const s = String(dateVal).split('T')[0];
+    const parts = s.split('-').map(Number);
+    if (parts.length === 3 && parts.every(n => !isNaN(n))) {
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+    const d = new Date(dateVal);
+    return isNaN(d) ? null : d;
+  };
+
   const calculatePenalty = (scheduledDate, scheduleStatus) => {
     const cleanStatus = scheduleStatus ? String(scheduleStatus).trim() : '';
     if (['Paid', 'Verified', 'Received'].includes(cleanStatus)) return 0;
-    const todayStr = new Date().toISOString().split('T')[0];
-    const todayObj = new Date(todayStr);
-    const schedObj = new Date(scheduledDate);
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const todayObj = parseLocalDate(todayStr);
+    const schedObj = parseLocalDate(scheduledDate);
+    if (!todayObj || !schedObj) return 0;
     const diffDays = Math.floor((todayObj - schedObj) / (1000 * 60 * 60 * 24));
     return diffDays > 0 ? diffDays * 20 : 0;
   };
@@ -149,7 +161,7 @@ export default function LoanVerify() {
       let { data: scheduleData, error: schError } = await supabase
         .from('collection_schedules')
         .select('id, week_number, scheduled_date, amount, status, collected_amount, scheduled_day, emi_amount, saving_amount, plan_name')
-        .or(`loan_id.eq.${loanData.id},and(loan_id.is.null,member_id.eq.${loanData.id})`)
+        .or(`loan_id.eq.${loanData.id},and(loan_id.is.null,member_id.eq.${loanData.member_id || loanData.id})`)
         .order('week_number', { ascending: true });
 
       if (schError) {
@@ -279,8 +291,8 @@ export default function LoanVerify() {
 
   // 1. First priority: Schedule falling in the current week (Mon-Sun)
   let thisWeekSchedule = schedules.find(s => {
-    const d = new Date(s.scheduled_date);
-    return d >= startOfWeek && d <= endOfWeek;
+    const d = parseLocalDate(s.scheduled_date);
+    return d && d >= startOfWeek && d <= endOfWeek;
   });
 
   // 2. Second priority: If not in current week, look for the first pending/unpaid installment
@@ -290,10 +302,13 @@ export default function LoanVerify() {
       thisWeekSchedule = unpaid[0];
     } else {
       // 3. Third priority: Next closest upcoming schedule
-      const upcoming = schedules.filter(s => new Date(s.scheduled_date) >= today);
+      const upcoming = schedules.filter(s => {
+        const d = parseLocalDate(s.scheduled_date);
+        return d && d >= today;
+      });
       if (upcoming.length > 0) {
         thisWeekSchedule = upcoming.reduce((closest, s) =>
-          new Date(s.scheduled_date) < new Date(closest.scheduled_date) ? s : closest
+          parseLocalDate(s.scheduled_date) < parseLocalDate(closest.scheduled_date) ? s : closest
         );
       } else if (schedules.length > 0) {
         thisWeekSchedule = schedules[schedules.length - 1];
@@ -303,8 +318,8 @@ export default function LoanVerify() {
 
   // Next week schedule
   let nextWeekSchedule = schedules.find(s => {
-    const d = new Date(s.scheduled_date);
-    return d >= startOfNextWeek && d <= endOfNextWeek;
+    const d = parseLocalDate(s.scheduled_date);
+    return d && d >= startOfNextWeek && d <= endOfNextWeek;
   });
 
   // If no schedule next week by date range, pick the installment following this week's installment
@@ -312,26 +327,45 @@ export default function LoanVerify() {
     nextWeekSchedule = schedules.find(s => s.week_number === (thisWeekSchedule.week_number + 1));
   }
 
-  const currentWeek = thisWeekSchedule?.week_number || 1;
-  const currentAmount = thisWeekSchedule?.amount || null;
-  const currentDate = thisWeekSchedule?.scheduled_date
-    ? new Date(thisWeekSchedule.scheduled_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-    : null;
-  const nextAmount = nextWeekSchedule?.amount || null;
-  const nextDate = nextWeekSchedule?.scheduled_date
-    ? new Date(nextWeekSchedule.scheduled_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-    : null;
-  const totalPenalty = schedules.reduce((sum, s) => sum + calculatePenalty(s.scheduled_date, s.status), 0);
+  const formatVerifyDate = (dateVal) => {
+    if (!dateVal) return null;
+    const s = String(dateVal).split('T')[0];
+    const parts = s.split('-').map(Number);
+    const d = (parts.length === 3 && parts.every(n => !isNaN(n)))
+      ? new Date(parts[0], parts[1] - 1, parts[2])
+      : new Date(dateVal);
+    return isNaN(d) ? null : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
 
   const isSavingPlan = Boolean(loan?.is_saving_plan) ||
     String(loan?.scheme_name || '').toLowerCase().includes('saving') ||
     schedules.some(s => Number(s.saving_amount) > 0 || String(s.plan_name || '').toLowerCase().includes('saving'));
 
-  const thisWeekSaving = Number(thisWeekSchedule?.saving_amount) || (isSavingPlan ? (Number(loan?.saving_per_week) || 100) : 0);
-  const thisWeekEmi = Number(thisWeekSchedule?.emi_amount) || (currentAmount ? (Number(currentAmount) - thisWeekSaving) : 0);
+  const currentWeek = thisWeekSchedule?.week_number || 1;
+  const currentDate = formatVerifyDate(thisWeekSchedule?.scheduled_date);
+  const nextDate = formatVerifyDate(nextWeekSchedule?.scheduled_date);
+  const totalPenalty = schedules.reduce((sum, s) => sum + calculatePenalty(s.scheduled_date, s.status), 0);
 
-  const nextWeekSaving = Number(nextWeekSchedule?.saving_amount) || (isSavingPlan ? (Number(loan?.saving_per_week) || 100) : 0);
-  const nextWeekEmi = Number(nextWeekSchedule?.emi_amount) || (nextAmount ? (Number(nextAmount) - nextWeekSaving) : 0);
+  const thisWeekSaving = thisWeekSchedule
+    ? (Number(thisWeekSchedule.saving_amount) || (isSavingPlan ? (Number(loan?.saving_per_week) || 100) : 0))
+    : 0;
+  const thisWeekEmi = thisWeekSchedule
+    ? (Number(thisWeekSchedule.emi_amount) || (thisWeekSchedule.amount ? Math.max(0, Number(thisWeekSchedule.amount) - thisWeekSaving) : 0))
+    : 0;
+  const currentAmount = thisWeekSchedule
+    ? (isSavingPlan && Number(thisWeekSchedule.emi_amount) > 0 ? (thisWeekEmi + thisWeekSaving) : Number(thisWeekSchedule.amount || 0))
+    : null;
+
+  const nextWeekSaving = nextWeekSchedule
+    ? (Number(nextWeekSchedule.saving_amount) || (isSavingPlan ? (Number(loan?.saving_per_week) || 100) : 0))
+    : 0;
+  const nextWeekEmi = nextWeekSchedule
+    ? (Number(nextWeekSchedule.emi_amount) || (nextWeekSchedule.amount ? Math.max(0, Number(nextWeekSchedule.amount) - nextWeekSaving) : 0))
+    : 0;
+  const nextAmount = nextWeekSchedule
+    ? (isSavingPlan && Number(nextWeekSchedule.emi_amount) > 0 ? (nextWeekEmi + nextWeekSaving) : Number(nextWeekSchedule.amount || 0))
+    : null;
+  const isThisWeekPaid = ['Paid', 'Received', 'Verified'].includes(String(thisWeekSchedule?.status || '').trim());
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex flex-col items-center p-4 font-sans pb-10">
@@ -356,9 +390,16 @@ export default function LoanVerify() {
               <div className="absolute top-0 right-0 w-32 h-32 rounded-full opacity-10"
                 style={{ background: 'radial-gradient(circle, #34d399, transparent)', transform: 'translate(30%, -30%)' }} />
               <div className="p-5 relative z-10">
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-lg shadow-emerald-400/50"></div>
-                  <span className="text-emerald-300 text-[11px] font-black uppercase tracking-[0.2em]">இந்த வாரம் கட்ட வேண்டியது</span>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-lg shadow-emerald-400/50"></div>
+                    <span className="text-emerald-300 text-[11px] font-black uppercase tracking-[0.2em]">இந்த வாரம் கட்ட வேண்டியது</span>
+                  </div>
+                  {isThisWeekPaid && (
+                    <span className="bg-emerald-400/20 text-emerald-200 text-[9px] font-black px-2 py-0.5 rounded-full uppercase border border-emerald-400/40">
+                      ✓ Paid
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-end justify-between">
                   <div>
@@ -401,7 +442,7 @@ export default function LoanVerify() {
                 </div>
                 <div className="flex items-end justify-between">
                   <div>
-                    <p className="text-amber-400/60 text-[10px] font-bold uppercase">Next Week • Week {currentWeek + 1}</p>
+                    <p className="text-amber-400/60 text-[10px] font-bold uppercase">Next Week • Week {nextWeekSchedule?.week_number || (currentWeek + 1)}</p>
                     <p className="text-amber-300/80 text-xs font-bold mt-0.5">{nextDate}</p>
                   </div>
                   <div className="flex items-center gap-1">

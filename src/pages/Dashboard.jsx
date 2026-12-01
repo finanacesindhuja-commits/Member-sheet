@@ -45,21 +45,7 @@ export default function Dashboard() {
         { event: 'INSERT', schema: 'public', table: 'loans' },
         (payload) => {
           if (payload.new && payload.new.credited_at && payload.new.status !== 'ARCHIVED') {
-            const newLoan = payload.new;
-            setMembers(prev => {
-              const exists = prev.some(m => m.id === newLoan.id);
-              if (exists) return prev;
-              const formatted = {
-                ...newLoan,
-                amount_sanctioned: Number(newLoan.amount_sanctioned) || 0,
-                is_saving_plan: Boolean(newLoan.is_saving_plan) || String(newLoan.scheme_name || '').toLowerCase().includes('saving'),
-                saving_per_week: Number(newLoan.saving_per_week) || 0,
-                stp_amount: Number(newLoan.stp_amount) || 0,
-                total_saving: Number(newLoan.total_saving) || 0,
-                _isNew: true
-              };
-              return [formatted, ...prev];
-            });
+            fetchAllMembers(centers);
           }
         }
       )
@@ -70,30 +56,7 @@ export default function Dashboard() {
           if (payload.new) {
             const updated = payload.new;
             if (updated.credited_at && updated.status !== 'ARCHIVED') {
-              setMembers(prev => {
-                const exists = prev.some(m => m.id === updated.id);
-                if (exists) {
-                  return prev.map(m => m.id === updated.id ? {
-                    ...m,
-                    ...updated,
-                    amount_sanctioned: Number(updated.amount_sanctioned) || 0,
-                    is_saving_plan: Boolean(updated.is_saving_plan) || String(updated.scheme_name || '').toLowerCase().includes('saving'),
-                    saving_per_week: Number(updated.saving_per_week) || 0,
-                    stp_amount: Number(updated.stp_amount) || 0,
-                    total_saving: Number(updated.total_saving) || 0
-                  } : m);
-                }
-                const formatted = {
-                  ...updated,
-                  amount_sanctioned: Number(updated.amount_sanctioned) || 0,
-                  is_saving_plan: Boolean(updated.is_saving_plan) || String(updated.scheme_name || '').toLowerCase().includes('saving'),
-                  saving_per_week: Number(updated.saving_per_week) || 0,
-                  stp_amount: Number(updated.stp_amount) || 0,
-                  total_saving: Number(updated.total_saving) || 0,
-                  _isNew: true
-                };
-                return [formatted, ...prev];
-              });
+              fetchAllMembers(centers);
             } else {
               setMembers(prev => prev.filter(m => m.id !== updated.id));
             }
@@ -143,7 +106,8 @@ export default function Dashboard() {
         .in('center_id', centerIds)
         .not('credited_at', 'is', null)
         .neq('status', 'ARCHIVED')
-        .order('created_at', { ascending: false });
+        .order('credited_at', { ascending: false })
+        .limit(5000);
 
       if (memError) throw memError;
 
@@ -189,15 +153,28 @@ export default function Dashboard() {
   const handlePreview = async (member) => {
     setPreviewLoading(true);
     try {
-      // Fetch schedules based on the loan ID
-      const { data, error } = await supabase
+      // Fetch schedules based on the loan ID (fallback to member_id / member_name if legacy row)
+      const memMatchId = member.member_id || member.id;
+      let { data, error } = await supabase
         .from('collection_schedules')
         .select('scheduled_date, amount, week_number, scheduled_day, emi_amount, saving_amount, plan_name')
-        .or(`loan_id.eq.${member.id},and(loan_id.is.null,member_id.eq.${member.id})`)
+        .or(`loan_id.eq.${member.id},and(loan_id.is.null,member_id.eq.${memMatchId})`)
         .order('week_number', { ascending: true });
         
       if (error) throw error;
-      const fetchedSchedules = data || [];
+      let fetchedSchedules = data || [];
+
+      if (fetchedSchedules.length === 0 && member.member_name) {
+        const { data: nameSchedules } = await supabase
+          .from('collection_schedules')
+          .select('scheduled_date, amount, week_number, scheduled_day, emi_amount, saving_amount, plan_name')
+          .eq('center_id', member.center_id)
+          .ilike('member_name', member.member_name.trim())
+          .order('week_number', { ascending: true });
+        if (nameSchedules && nameSchedules.length > 0) {
+          fetchedSchedules = nameSchedules;
+        }
+      }
       
       setMemberSchedules(fetchedSchedules);
       setMemberToPrint(member);
@@ -835,7 +812,13 @@ export default function Dashboard() {
                   )
                 )}
               </div>
-            ) : null}
+            ) : (
+              <div className="bg-slate-900 border border-white/10 rounded-3xl p-12 text-center shadow-2xl">
+                <FaBuilding className="mx-auto text-slate-600 mb-3" size={32} />
+                <h3 className="text-lg font-bold text-white mb-1">No Centers Assigned</h3>
+                <p className="text-slate-400 text-sm">No centers found for Staff ID <span className="text-blue-400 font-bold">{staffId}</span>.</p>
+              </div>
+            )}
           </div> {/* End Main Content */}
         </div>
       </div>

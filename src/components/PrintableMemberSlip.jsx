@@ -6,6 +6,23 @@ import logo from '../assets/logo.jpg';
 export default function PrintableMemberSlip({ member, centerName, isPreview = false, schedules = [] }) {
   if (!member) return null;
 
+  const parseLocalDate = (dateVal) => {
+    if (!dateVal) return null;
+    const s = String(dateVal).split('T')[0];
+    const parts = s.split('-').map(Number);
+    if (parts.length === 3 && parts.every(n => !isNaN(n))) {
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+    const d = new Date(dateVal);
+    return isNaN(d) ? null : d;
+  };
+
+  const formatDateGB = (dateVal) => {
+    if (!dateVal) return '';
+    const d = parseLocalDate(dateVal);
+    return d ? d.toLocaleDateString('en-GB') : '';
+  };
+
   // Determine if this is a saving plan loan
   const isSavingPlan = Boolean(member.is_saving_plan) ||
     String(member.scheme_name || '').toLowerCase().includes('saving') ||
@@ -31,7 +48,7 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
   const savingStandard = SAVING_STANDARDS[loanAmount] || { weeks: 15, emi: 890, saving: 100, total: 990 };
   const standardScheme = SCHEME_STANDARDS[loanAmount];
 
-  // Total weeks: schedules length > 0, or saving scheme (15 for 10k, 20 for 13k, 23 for 15k), or standard scheme
+  // Total weeks: schedules length > 0, or saving scheme (15 for 10k, 20 for 13k, 25 for 15k), or standard scheme
   const totalWeeks = schedules.length > 0 
     ? schedules.length 
     : (isSavingPlan ? savingStandard.weeks : (standardScheme ? standardScheme.weeks : 16));
@@ -41,12 +58,13 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
 
   // Get collection day from database or calculate from first schedule
   const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const firstSchedDate = schedules.length > 0 ? parseLocalDate(schedules[0].scheduled_date) : null;
   const collectionDay = schedules.length > 0
-    ? (schedules[0].scheduled_day || days[new Date(schedules[0].scheduled_date).getDay()])
+    ? (schedules[0].scheduled_day || (firstSchedDate ? days[firstSchedDate.getDay()] : 'N/A'))
     : 'N/A';
 
   // Principal per week = Loan Amount ÷ Total Weeks (same for every week)
-  const principalPerWeek = Math.floor(loanAmount / totalWeeks);
+  const principalPerWeek = totalWeeks > 0 ? Math.floor(loanAmount / totalWeeks) : 0;
 
   // Saving amount per week
   const savingPerWeek = isSavingPlan 
@@ -56,38 +74,39 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
   // Dynamic scaling classes based on number of weeks to prevent A4 print cutoff
   const isCompact = totalWeeks > 12;
   const isSuperCompact = totalWeeks > 16;
+  const isUltraCompact = totalWeeks > 20;
 
-  const containerPadding = isSuperCompact ? 'p-2.5' : isCompact ? 'p-3.5' : 'p-4';
-  const rowHeight = isSuperCompact ? (totalWeeks > 20 ? 'h-[20px]' : 'h-[22px]') : isCompact ? 'h-[26px]' : 'h-8';
-  const cellPadding = isSuperCompact ? 'py-[0.5px] px-1' : isCompact ? 'py-0.5 px-1' : 'py-1 px-2';
-  const tableFontSize = isSuperCompact ? (totalWeeks > 20 ? 'text-[8.5px]' : 'text-[9.5px]') : isCompact ? 'text-[10px]' : 'text-[11px]';
-  const numberFontSize = isSuperCompact ? 'text-xs' : 'text-sm';
-  const emiFontSize = isSuperCompact ? 'text-xs font-black' : isCompact ? 'text-xs font-black' : 'text-sm';
+  const containerPadding = isUltraCompact ? 'p-2' : isSuperCompact ? 'p-2.5' : isCompact ? 'p-3.5' : 'p-4';
+  const rowHeight = isUltraCompact ? 'h-[18px]' : isSuperCompact ? 'h-[22px]' : isCompact ? 'h-[26px]' : 'h-8';
+  const cellPadding = isUltraCompact ? 'py-0 px-1' : isSuperCompact ? 'py-[0.5px] px-1' : isCompact ? 'py-0.5 px-1' : 'py-1 px-2';
+  const tableFontSize = isUltraCompact ? 'text-[8.5px] leading-tight' : isSuperCompact ? 'text-[9.5px]' : isCompact ? 'text-[10px]' : 'text-[11px]';
+  const numberFontSize = isUltraCompact ? 'text-[10px]' : isSuperCompact ? 'text-xs' : 'text-sm';
+  const emiFontSize = isUltraCompact ? 'text-[10px] font-black' : isSuperCompact ? 'text-xs font-black' : isCompact ? 'text-xs font-black' : 'text-sm';
   
-  const headerSpacing = isSuperCompact ? 'pb-1 mb-1' : isCompact ? 'pb-1.5 mb-1.5' : 'pb-2 mb-2';
-  const logoSize = isSuperCompact ? 'w-16 h-16' : 'w-20 h-20';
-  const infoGridMargin = isSuperCompact ? '-mt-5' : '-mt-4';
-  const infoGridPadding = isSuperCompact ? 'p-2 mb-1' : isCompact ? 'p-2.5 mb-1.5' : 'p-3 mb-2';
-  const infoGridGapY = isSuperCompact ? 'gap-y-1.5' : isCompact ? 'gap-y-2' : 'gap-y-3';
-  const infoGridFontSize = isSuperCompact ? 'text-[10px]' : 'text-[11px]';
-  const titleMargin = isSuperCompact ? 'mb-1' : isCompact ? 'mb-1.5' : 'mb-3';
-  const footerMargin = isSuperCompact ? 'mt-0.5 pt-0.5' : 'mt-1 pt-1';
-  const photoHeight = isSuperCompact ? 'w-22 h-26' : isCompact ? 'w-26 h-30' : 'w-28 h-32';
-  const qrCodeSize = isSuperCompact ? 120 : isCompact ? 140 : 160;
+  const headerSpacing = isUltraCompact ? 'pb-0.5 mb-0.5 min-h-[54px]' : isSuperCompact ? 'pb-1 mb-1 min-h-[70px]' : isCompact ? 'pb-1.5 mb-1.5 min-h-[70px]' : 'pb-2 mb-2 min-h-[70px]';
+  const logoSize = isUltraCompact ? 'w-14 h-14' : isSuperCompact ? 'w-16 h-16' : 'w-20 h-20';
+  const infoGridMargin = isUltraCompact ? '-mt-2' : isSuperCompact ? '-mt-4' : '-mt-4';
+  const infoGridPadding = isUltraCompact ? 'p-1.5 mb-0.5' : isSuperCompact ? 'p-2 mb-1' : isCompact ? 'p-2.5 mb-1.5' : 'p-3 mb-2';
+  const infoGridGapY = isUltraCompact ? 'gap-y-1' : isSuperCompact ? 'gap-y-1.5' : isCompact ? 'gap-y-2' : 'gap-y-3';
+  const infoGridFontSize = isUltraCompact ? 'text-[9.5px]' : isSuperCompact ? 'text-[10px]' : 'text-[11px]';
+  const titleMargin = isUltraCompact ? 'mb-0.5 text-xs' : isSuperCompact ? 'mb-1 text-sm' : isCompact ? 'mb-1.5 text-sm' : 'mb-3 text-sm';
+  const footerMargin = isUltraCompact ? 'mt-0.5 pt-0.5 leading-tight' : isSuperCompact ? 'mt-0.5 pt-0.5' : 'mt-1 pt-1';
+  const photoHeight = isUltraCompact ? 'w-20 h-24' : isSuperCompact ? 'w-22 h-26' : isCompact ? 'w-26 h-30' : 'w-28 h-32';
+  const qrCodeSize = isUltraCompact ? 100 : isSuperCompact ? 120 : isCompact ? 140 : 160;
 
   return (
     <div className={`${containerPadding} w-[210mm] mx-auto bg-white text-black font-sans box-border relative ${isPreview ? 'shadow-2xl border border-gray-300' : 'print-only h-[296mm] overflow-hidden'}`}>
 
       {/* Header */}
-      <div className={`flex items-center justify-center relative ${headerSpacing} min-h-[70px]`}>
+      <div className={`flex items-center justify-center relative ${headerSpacing}`}>
         {/* Logo - Left aligned, vertically centered */}
         <div className="absolute left-0 top-1/2 -translate-y-1/2">
           <img src={logo} alt="Logo" className={`${logoSize} object-contain`} />
         </div>
 
         <div className="text-center px-20">
-          <h1 className={`${isSuperCompact ? 'text-2xl' : 'text-3xl'} font-black uppercase tracking-[0.2em] text-black`}>Sindhuja Finance</h1>
-          <p className={`${isSuperCompact ? 'text-[8.5px]' : 'text-[10px]'} font-bold text-gray-700 uppercase leading-relaxed max-w-[600px] mx-auto mt-0.5`}>
+          <h1 className={`${isUltraCompact ? 'text-xl' : isSuperCompact ? 'text-2xl' : 'text-3xl'} font-black uppercase tracking-[0.2em] text-black`}>Sindhuja Finance</h1>
+          <p className={`${isUltraCompact ? 'text-[8px]' : isSuperCompact ? 'text-[8.5px]' : 'text-[10px]'} font-bold text-gray-700 uppercase leading-relaxed max-w-[600px] mx-auto mt-0.5`}>
             NO-1/23,MAYILADUTHURAI ROAD, SENTHAMANGALAM,THIRUVARUR, 610001
           </p>
         </div>
@@ -154,7 +173,7 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
         </div>
       </div>
 
-      <h3 className={`text-sm font-black text-black border-b-2 border-black inline-block uppercase tracking-widest ${titleMargin}`}>Collection Schedule</h3>
+      <h3 className={`font-black text-black border-b-2 border-black inline-block uppercase tracking-widest ${titleMargin}`}>Collection Schedule</h3>
 
       {/* Collection Table */}
       <table className={`w-full border-collapse border-2 border-black ${tableFontSize}`}>
@@ -191,12 +210,14 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
               const savingAmt = isSchedule && sch.saving_amount !== undefined && sch.saving_amount !== null && Number(sch.saving_amount) > 0
                 ? Number(sch.saving_amount)
                 : savingPerWeek;
-              const emiAmt = isSchedule && sch.emi_amount && Number(sch.emi_amount) > 0
+              const hasExplicitEmi = isSchedule && sch.emi_amount !== undefined && sch.emi_amount !== null && Number(sch.emi_amount) > 0;
+              const emiAmt = hasExplicitEmi
                 ? Number(sch.emi_amount)
                 : (savingStandard.emi || 890);
-              const totalWeekly = isSchedule && sch.amount && Number(sch.amount) > 0
-                ? Number(sch.amount)
-                : (emiAmt + savingAmt);
+              // When saving plan breakdown (EMI + Saving) is active, Total Due must always equal EMI + Saving
+              const totalWeekly = hasExplicitEmi
+                ? (emiAmt + savingAmt)
+                : (isSchedule && sch.amount && Number(sch.amount) > 0 ? Number(sch.amount) : (emiAmt + savingAmt));
               const principal = isSchedule ? principalPerWeek : (isPreview ? principalPerWeek : null);
               const interest = (isSchedule || isPreview) && emiAmt ? Math.max(0, emiAmt - principalPerWeek) : null;
 
@@ -206,7 +227,7 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
                     {isSchedule ? (sch.week_number ?? index + 1) : index + 1}
                   </td>
                   <td className={`border-2 border-black font-mono font-bold ${cellPadding}`}>
-                    {isSchedule ? new Date(sch.scheduled_date).toLocaleDateString('en-GB') : ''}
+                    {isSchedule ? formatDateGB(sch.scheduled_date) : ''}
                   </td>
                   <td className={`border-2 border-black text-right font-bold text-black ${cellPadding}`}>
                     {principal ? `₹${principal.toLocaleString()}` : ''}
@@ -244,7 +265,7 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
                   {isSchedule ? (sch.week_number ?? index + 1) : index + 1}
                 </td>
                 <td className={`border-2 border-black font-mono font-bold ${cellPadding}`}>
-                  {isSchedule ? new Date(sch.scheduled_date).toLocaleDateString('en-GB') : ''}
+                  {isSchedule ? formatDateGB(sch.scheduled_date) : ''}
                 </td>
                 <td className={`border-2 border-black text-right font-bold text-black ${cellPadding}`}>
                   {principal ? `₹${principal.toLocaleString()}` : ''}
@@ -264,10 +285,10 @@ export default function PrintableMemberSlip({ member, centerName, isPreview = fa
       </table>
 
       {/* Footer / Terms */}
-      <div className={`flex justify-between items-end gap-4 text-[8px] ${footerMargin}`}>
+      <div className={`flex justify-between items-end gap-4 ${isUltraCompact ? 'text-[7.5px]' : 'text-[8px]'} ${footerMargin}`}>
         <div className="flex-1">
           <p className="font-black uppercase mb-0.5">General Instructions:</p>
-          <ul className="list-disc ml-4 space-y-0.5">
+          <ul className={`list-disc ml-4 ${isUltraCompact ? 'space-y-0 leading-tight' : 'space-y-0.5'}`}>
             <li>உறுப்பினர்கள் ஒவ்வொரு கட்டணத்திற்கும் இந்த பாஸ்புக்கில் பணியாளர்களிடம் கையொப்பம் பெற வேண்டும்.</li>
             <li>இந்த புத்தகத்தில் பதிவு செய்யாமல் செய்யப்பட்ட கட்டணங்களுக்கு Sindhuja Finance பொறுப்பாக இருக்காது.</li>
             <li>இந்த பாஸ்புக்கை எதிர்கால பயன்பாட்டிற்காக பாதுகாப்பாக வைத்திருக்கவும்.</li>
