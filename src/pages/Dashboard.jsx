@@ -1,11 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   FaPrint, FaSignOutAlt, FaUsers, FaSearch, FaTimes, FaBuilding, 
-  FaSyncAlt, FaTrash, FaHistory, FaStar, FaCalendarAlt 
+  FaSyncAlt, FaTrash, FaHistory, FaCheck
 } from 'react-icons/fa';
 import { supabase } from '../supabaseClient';
 import PrintableMemberSlip from '../components/PrintableMemberSlip';
+
+const PRINTED_LOANS_STORAGE_KEY = 'printed_loans';
+
+const loadPrintedLoanIds = () => {
+  try {
+    const raw = localStorage.getItem(PRINTED_LOANS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
 
 export default function Dashboard() {
   const [centers, setCenters] = useState([]);
@@ -20,6 +32,7 @@ export default function Dashboard() {
   const [selectedCenterId, setSelectedCenterId] = useState('ALL');
   const [activeView, setActiveView] = useState('recent'); // 'recent' | 'all'
   const [recentFilter, setRecentFilter] = useState('all'); // 'all' | 'new' | 'printed'
+  const [printedLoanIds, setPrintedLoanIds] = useState(loadPrintedLoanIds);
   
   const staffId = sessionStorage.getItem('staffId') || localStorage.getItem('staffId');
   const staffName = sessionStorage.getItem('staffName') || localStorage.getItem('staffName');
@@ -150,6 +163,48 @@ export default function Dashboard() {
     }
   };
 
+  const isMemberPrinted = (member) =>
+    Boolean(member?._printed) ||
+    printedLoanIds.some((id) => String(id) === String(member?.id));
+
+  const markMemberAsPrinted = useCallback((loanId) => {
+    if (loanId === undefined || loanId === null) return;
+    setPrintedLoanIds((prev) => {
+      if (prev.some((id) => String(id) === String(loanId))) return prev;
+      const next = [...prev, loanId];
+      localStorage.setItem(PRINTED_LOANS_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+    setMembers((prev) =>
+      prev.map((m) => (String(m.id) === String(loanId) ? { ...m, _printed: true } : m))
+    );
+  }, []);
+
+  // Automatically tick checkbox only when an actual print finishes (via Print Now or Ctrl+P in preview)
+  useEffect(() => {
+    if (!showPreview || !memberToPrint?.id) return;
+
+    const handleAfterPrint = () => {
+      markMemberAsPrinted(memberToPrint.id);
+    };
+
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => {
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, [showPreview, memberToPrint, markMemberAsPrinted]);
+
+  // Keep printed checkboxes synced across tabs in the same browser
+  useEffect(() => {
+    const handleStorageSync = (e) => {
+      if (e.key === PRINTED_LOANS_STORAGE_KEY) {
+        setPrintedLoanIds(loadPrintedLoanIds());
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
+  }, []);
+
   const handlePreview = async (member) => {
     setPreviewLoading(true);
     try {
@@ -179,17 +234,6 @@ export default function Dashboard() {
       setMemberSchedules(fetchedSchedules);
       setMemberToPrint(member);
       setShowPreview(true);
-
-      // Record printed status in localStorage
-      const printedIds = JSON.parse(localStorage.getItem('printed_loans') || '[]');
-      if (!printedIds.includes(member.id)) {
-        printedIds.push(member.id);
-        localStorage.setItem('printed_loans', JSON.stringify(printedIds));
-        setMembers(prev => prev.map(m => 
-          m.id === member.id ? { ...m, _printed: true } : m
-        ));
-      }
-
     } catch (err) {
       console.error(err);
       alert('Failed to load schedules for this member.');
@@ -199,7 +243,23 @@ export default function Dashboard() {
   };
 
   const executePrint = () => {
+    if (!memberToPrint?.id) return;
+    const targetLoanId = memberToPrint.id;
+    let printLifecycleStarted = false;
+    const onBeforePrint = () => {
+      printLifecycleStarted = true;
+    };
+
+    window.addEventListener('beforeprint', onBeforePrint, { once: true });
     window.print();
+
+    // Fallback when window.print() is stubbed or WebView doesn't emit beforeprint/afterprint
+    setTimeout(() => {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      if (!printLifecycleStarted) {
+        markMemberAsPrinted(targetLoanId);
+      }
+    }, 300);
   };
 
   const closePreview = () => {
@@ -217,8 +277,9 @@ export default function Dashboard() {
   };
 
   const handleResetPrintHistory = () => {
-    if (window.confirm('Reset viewed/printed history? All recently added members will show with the "NEW" badge again.')) {
-      localStorage.removeItem('printed_loans');
+    if (window.confirm('Reset printed history? All members\' print checkboxes will be cleared and recently added members will show with the "NEW" badge again.')) {
+      localStorage.removeItem(PRINTED_LOANS_STORAGE_KEY);
+      setPrintedLoanIds([]);
       setMembers(prev => prev.map(m => ({ ...m, _printed: false })));
     }
   };
@@ -226,8 +287,7 @@ export default function Dashboard() {
   const centerName = centers.find(c => c.id === memberToPrint?.center_id)?.name || '';
 
   const renderMemberRow = (member) => {
-    const printedIds = JSON.parse(localStorage.getItem('printed_loans') || '[]');
-    const isPrinted = member._printed || printedIds.includes(member.id);
+    const isPrinted = isMemberPrinted(member);
     const memberDate = member.created_at || member.credited_at;
     const isRecentlyCreated = member._isNew || (memberDate && new Date(memberDate) > new Date(Date.now() - 30 * 24 * 60 * 60 * 1000));
 
@@ -255,8 +315,8 @@ export default function Dashboard() {
               )}
 
               {isPrinted && (
-                <span className="bg-blue-500/20 text-blue-300 text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-widest border border-blue-500/30">
-                  SLIP READY
+                <span className="bg-emerald-500/20 text-emerald-300 text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-widest border border-emerald-500/30">
+                  PRINTED
                 </span>
               )}
 
@@ -305,7 +365,42 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        <div className="flex gap-3 w-full md:w-auto">
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <div
+            role="checkbox"
+            aria-checked={isPrinted}
+            aria-readonly="true"
+            aria-label={isPrinted ? `${member.member_name} printed` : `${member.member_name} not printed`}
+            title={isPrinted ? 'Slip printed (automatically ticked)' : 'Not printed yet (automatically ticks after printing)'}
+            className={`px-3.5 py-3.5 rounded-xl border flex items-center gap-2.5 select-none transition-all shrink-0 ${
+              isPrinted
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-lg shadow-emerald-500/10'
+                : 'bg-slate-800/50 border-white/10 text-slate-400'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={isPrinted}
+              readOnly
+              tabIndex={-1}
+              onClick={(e) => e.preventDefault()}
+              aria-hidden="true"
+              className="sr-only"
+            />
+            <span
+              className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
+                isPrinted
+                  ? 'bg-emerald-500 border-emerald-400 text-white shadow-sm shadow-emerald-500/40'
+                  : 'bg-slate-950 border-slate-500 text-transparent'
+              }`}
+            >
+              {isPrinted && <FaCheck size={11} />}
+            </span>
+            <span className="text-[10px] font-black uppercase tracking-widest">
+              Printed
+            </span>
+          </div>
+
           <button 
             onClick={() => handlePreview(member)}
             disabled={previewLoading}
@@ -422,8 +517,6 @@ export default function Dashboard() {
   };
 
   const getRecentMembers = () => {
-    const printedIds = JSON.parse(localStorage.getItem('printed_loans') || '[]');
-    
     // Sort all active/non-archived members by creation date descending
     const activeMembers = members.filter(m => m.status !== 'ARCHIVED');
 
@@ -441,7 +534,7 @@ export default function Dashboard() {
     });
 
     return sorted.filter(member => {
-      const isPrinted = member._printed || printedIds.includes(member.id);
+      const isPrinted = isMemberPrinted(member);
       if (recentFilter === 'new') {
         return !isPrinted;
       }
@@ -472,14 +565,9 @@ export default function Dashboard() {
   const totalFilteredMembers = filteredCenterGroups.reduce((acc, g) => acc + g.members.length, 0);
   const isSearchOrFilterActive = Boolean(searchQuery.trim() || selectedCenterId !== 'ALL');
   
-  const printedCount = members.filter(m => {
-    const printedIds = JSON.parse(localStorage.getItem('printed_loans') || '[]');
-    return (m._printed || printedIds.includes(m.id)) && m.status !== 'ARCHIVED';
-  }).length;
-  const newCount = members.filter(m => {
-    const printedIds = JSON.parse(localStorage.getItem('printed_loans') || '[]');
-    return !m._printed && !printedIds.includes(m.id) && m.status !== 'ARCHIVED';
-  }).length;
+  const activeMembersCount = members.filter(m => m.status !== 'ARCHIVED').length;
+  const printedCount = members.filter(m => isMemberPrinted(m) && m.status !== 'ARCHIVED').length;
+  const newCount = members.filter(m => !isMemberPrinted(m) && m.status !== 'ARCHIVED').length;
 
   // Check if a center is newly created (e.g. within 30 days or top 5 newest)
   const isCenterRecentlyCreated = (center, index) => {
@@ -664,7 +752,7 @@ export default function Dashboard() {
                             onClick={() => setRecentFilter('all')}
                             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${recentFilter === 'all' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'}`}
                           >
-                            All ({recentMembers.length})
+                            All ({activeMembersCount})
                           </button>
                           <button
                             onClick={() => setRecentFilter('new')}
@@ -683,9 +771,9 @@ export default function Dashboard() {
                         <button
                           onClick={handleResetPrintHistory}
                           className="text-[10px] text-slate-400 hover:text-slate-200 bg-slate-800/80 hover:bg-slate-800 px-2.5 py-2 rounded-xl border border-white/5 font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
-                          title="Reset slip printed markers"
+                          title="Reset printed checkbox history"
                         >
-                          <FaHistory size={10} /> Reset Viewed
+                          <FaHistory size={10} /> Reset Printed
                         </button>
                       </div>
                     </div>
@@ -830,13 +918,20 @@ export default function Dashboard() {
             
             {/* Sticky Header */}
             <div className="p-5 border-b border-white/10 flex justify-between items-center bg-slate-800/50 rounded-t-3xl sticky top-0 z-10">
-              <h2 className="text-lg font-black text-white uppercase tracking-widest">Document Preview</h2>
+              <div className="flex items-center gap-3">
+                <h2 className="text-lg font-black text-white uppercase tracking-widest">Document Preview</h2>
+                {isMemberPrinted(memberToPrint) && (
+                  <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black px-2.5 py-1 rounded-lg uppercase tracking-widest flex items-center gap-1.5">
+                    <FaCheck size={10} /> Printed
+                  </span>
+                )}
+              </div>
               <div className="flex gap-3">
                 <button 
                   onClick={closePreview}
                   className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-widest text-slate-400 hover:text-white hover:bg-white/5 transition-colors border border-transparent hover:border-white/10 cursor-pointer"
                 >
-                  Cancel
+                  {isMemberPrinted(memberToPrint) ? 'Close' : 'Cancel'}
                 </button>
                 <button 
                   onClick={executePrint}
