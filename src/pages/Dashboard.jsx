@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   FaPrint, FaSignOutAlt, FaUsers, FaSearch, FaTimes, FaBuilding, 
-  FaSyncAlt, FaTrash, FaHistory, FaCheck
+  FaSyncAlt, FaHistory, FaCheck
 } from 'react-icons/fa';
 import { supabase } from '../supabaseClient';
 import PrintableMemberSlip from '../components/PrintableMemberSlip';
@@ -220,26 +220,6 @@ export default function Dashboard() {
       return [];
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDeleteMember = async (loanId) => {
-    if (!window.confirm('Are you sure you want to delete this member loan? This action cannot be undone.')) return;
-    
-    try {
-      const { error } = await supabase
-        .from('loans')
-        .update({ status: 'ARCHIVED' })
-        .eq('id', loanId);
-        
-      if (error) throw error;
-      
-      // Update local state
-      setMembers(prev => prev.map(m => m.id === loanId ? { ...m, status: 'ARCHIVED' } : m));
-      alert('Member marked as deleted.');
-    } catch (err) {
-      console.error('Error archiving member:', err);
-      alert('Failed to delete member.');
     }
   };
 
@@ -496,23 +476,6 @@ export default function Dashboard() {
           >
             <FaPrint size={14} /> Preview
           </button>
-          {member.status !== 'ARCHIVED' ? (
-            <button 
-              onClick={() => handleDeleteMember(member.id)}
-              className="bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/20 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] flex items-center justify-center gap-3 transition-all active:scale-95 cursor-pointer"
-              title="Delete Member"
-            >
-              <FaTrash size={12} />
-            </button>
-          ) : (
-            <button 
-              disabled
-              className="bg-slate-500/10 text-slate-500 border border-slate-500/20 px-6 py-4 rounded-xl font-black text-[10px] uppercase tracking-[0.2em] flex items-center justify-center gap-3"
-              title="Already Deleted"
-            >
-              Deleted
-            </button>
-          )}
         </div>
       </div>
     );
