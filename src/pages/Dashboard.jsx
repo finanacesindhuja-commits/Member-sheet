@@ -21,6 +21,8 @@ const isLegacyPrintedLoan = (member) => {
   return !Number.isNaN(ms) && ms <= LEGACY_PRINTED_CUTOFF_MS;
 };
 
+const isVerifierRole = (role) => String(role || '').toLowerCase().includes('verifier');
+
 const loadPrintedLoanIds = () => {
   try {
     const raw = localStorage.getItem(PRINTED_LOANS_STORAGE_KEY);
@@ -45,6 +47,9 @@ export default function Dashboard() {
   const [activeView, setActiveView] = useState('recent'); // 'recent' | 'all'
   const [recentFilter, setRecentFilter] = useState('all'); // 'all' | 'new' | 'printed'
   const [printedLoanIds, setPrintedLoanIds] = useState(loadPrintedLoanIds);
+  const [staffRole, setStaffRole] = useState(
+    () => sessionStorage.getItem('staffRole') || localStorage.getItem('staffRole') || ''
+  );
   
   const staffId = sessionStorage.getItem('staffId') || localStorage.getItem('staffId');
   const staffName = sessionStorage.getItem('staffName') || localStorage.getItem('staffName');
@@ -95,21 +100,73 @@ export default function Dashboard() {
     };
   }, [centers]);
 
+  const isVerifier = isVerifierRole(staffRole);
+
   const fetchCenters = async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
     try {
-      const { data: staffCenters, error } = await supabase
+      let resolvedRole = sessionStorage.getItem('staffRole') || localStorage.getItem('staffRole') || '';
+      if (!resolvedRole && staffId) {
+        const { data: staffRecord } = await supabase
+          .from('staff')
+          .select('role')
+          .ilike('staff_id', staffId)
+          .maybeSingle();
+        if (staffRecord?.role) {
+          resolvedRole = staffRecord.role;
+          sessionStorage.setItem('staffRole', resolvedRole);
+          localStorage.setItem('staffRole', resolvedRole);
+        }
+      }
+      setStaffRole(resolvedRole);
+
+      const verifierAccess = isVerifierRole(resolvedRole);
+
+      let centersQuery = supabase
         .from('centers')
         .select('*')
-        .ilike('staff_id', staffId)
         .order('name', { ascending: true });
+
+      if (!verifierAccess) {
+        centersQuery = centersQuery.ilike('staff_id', staffId);
+      }
+
+      const { data: staffCenters, error } = await centersQuery;
         
       if (error) throw error;
-      const fetchedCenters = staffCenters || [];
-      setCenters(fetchedCenters);
-      
-      if (fetchedCenters.length > 0) {
-        await fetchAllMembers(fetchedCenters);
+      const allCenters = staffCenters || [];
+
+      if (verifierAccess) {
+        const allMembers = await fetchAllMembers(allCenters, true);
+        const memberCenterIds = new Set(allMembers.map((m) => m.center_id).filter(Boolean));
+        const visibleCenters = allCenters.filter(
+          (c) => !String(c.staff_id || '').toUpperCase().startsWith('DELETED_') || memberCenterIds.has(c.id)
+        );
+        const visibleCenterIds = new Set(visibleCenters.map((c) => c.id));
+        const extraCenters = [];
+        for (const m of allMembers) {
+          const cid = m.center_id || `unassigned-${m.id}`;
+          if (!visibleCenterIds.has(cid)) {
+            visibleCenterIds.add(cid);
+            extraCenters.push({
+              id: cid,
+              name: m.center_name || 'Other',
+              staff_id: m.staff_id || ''
+            });
+          }
+        }
+        setCenters([...visibleCenters, ...extraCenters]);
+      } else {
+        const fetchedCenters = allCenters.filter(
+          (c) => !String(c.staff_id || '').toUpperCase().startsWith('DELETED_')
+        );
+        setCenters(fetchedCenters);
+
+        if (fetchedCenters.length > 0) {
+          await fetchAllMembers(fetchedCenters, false);
+        } else {
+          setMembers([]);
+        }
       }
     } catch (err) {
       console.error('Error fetching centers:', err);
@@ -118,26 +175,35 @@ export default function Dashboard() {
     }
   };
 
-  const fetchAllMembers = async (centerList) => {
-    if (!centerList || centerList.length === 0) return;
+  const fetchAllMembers = async (centerList, verifierOverride = null) => {
+    const verifierAccess = verifierOverride !== null
+      ? verifierOverride
+      : isVerifierRole(sessionStorage.getItem('staffRole') || localStorage.getItem('staffRole'));
+
+    if (!verifierAccess && (!centerList || centerList.length === 0)) return [];
     setLoading(true);
     try {
-      const centerIds = centerList.map(c => c.id);
-      
       // Fetch ONLY disbursed loans (credited_at is not null and not archived)
-      const { data: membersData, error: memError } = await supabase
+      let loansQuery = supabase
         .from('loans')
-        .select('member_name, id, member_id, amount_sanctioned, credited_at, created_at, member_photo_url, mobile_no, nominee_mobile, center_id, status, scheme_name, is_saving_plan, saving_per_week, stp_amount, total_saving, members(member_no)')
-        .in('center_id', centerIds)
+        .select('member_name, id, member_id, amount_sanctioned, credited_at, created_at, member_photo_url, mobile_no, nominee_mobile, center_id, center_name, staff_id, staff_name, status, scheme_name, is_saving_plan, saving_per_week, stp_amount, total_saving, members(member_no)')
         .not('credited_at', 'is', null)
         .neq('status', 'ARCHIVED')
         .order('credited_at', { ascending: false })
         .limit(5000);
 
+      if (!verifierAccess) {
+        const centerIds = centerList.map(c => c.id);
+        loansQuery = loansQuery.in('center_id', centerIds);
+      }
+
+      const { data: membersData, error: memError } = await loansQuery;
+
       if (memError) throw memError;
 
       const formattedMembers = (membersData || []).map(m => ({
         ...m,
+        center_id: m.center_id || `unassigned-${m.id}`,
         member_no: m.members?.member_no || null,
         loan_app_id: m.loan_app_id || null,
         amount_sanctioned: Number(m.amount_sanctioned) || 0,
@@ -148,8 +214,10 @@ export default function Dashboard() {
       }));
       
       setMembers(formattedMembers);
+      return formattedMembers;
     } catch (err) {
       console.error('Error fetching members:', err);
+      return [];
     } finally {
       setLoading(false);
     }
@@ -284,8 +352,10 @@ export default function Dashboard() {
   const handleLogout = () => {
     sessionStorage.removeItem('staffId');
     sessionStorage.removeItem('staffName');
+    sessionStorage.removeItem('staffRole');
     localStorage.removeItem('staffId');
     localStorage.removeItem('staffName');
+    localStorage.removeItem('staffRole');
     navigate('/login');
   };
 
@@ -368,6 +438,11 @@ export default function Dashboard() {
               {member.is_saving_plan && (
                 <span className="text-emerald-400 text-xs font-black bg-emerald-900/20 px-2 py-1 rounded-md border border-emerald-500/20">
                   {member.scheme_name || '15 Wks Saving'}
+                </span>
+              )}
+              {isVerifier && (member.staff_name || member.staff_id) && (
+                <span className="text-purple-300 text-[10px] font-bold bg-purple-500/10 px-2 py-1 rounded-md border border-purple-500/20">
+                  Staff: {member.staff_name || member.staff_id}
                 </span>
               )}
               {member.created_at && (
@@ -455,6 +530,7 @@ export default function Dashboard() {
       c.area,
       c.village,
       c.place,
+      c.staff_id,
       String(c.id || '')
     ].filter(Boolean).join(' ').toLowerCase();
   };
@@ -469,10 +545,13 @@ export default function Dashboard() {
       String(m.amount_sanctioned || ''),
       m.scheme_name,
       m.is_saving_plan ? 'saving plan savings' : '',
+      m.staff_name,
+      m.staff_id,
       center?.name,
       `${center?.name || ''} Center`,
       center?.center_no,
-      center?.code
+      center?.code,
+      center?.staff_id
     ].filter(Boolean).join(' ').toLowerCase();
   };
 
@@ -603,6 +682,15 @@ export default function Dashboard() {
               <div className="mb-8">
                 <h1 className="text-xl font-black text-white leading-tight">Welcome,<br/>{staffName}</h1>
                 <p className="text-blue-400 text-xs font-bold uppercase tracking-widest mt-2">ID: {staffId}</p>
+                {staffRole && (
+                  <span className={`inline-block mt-2 text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-md border ${
+                    String(staffRole).toLowerCase().includes('verifier')
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                      : 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                  }`}>
+                    {staffRole}
+                  </span>
+                )}
               </div>
               
               <div className="space-y-2">
@@ -817,6 +905,11 @@ export default function Dashboard() {
                                   {center.center_no && (
                                     <span className="text-xs text-slate-400 font-mono font-bold">({center.center_no})</span>
                                   )}
+                                  {isVerifier && center.staff_id && (
+                                    <span className="bg-slate-800 text-slate-300 text-[9px] font-bold px-2 py-0.5 rounded border border-white/10">
+                                      {center.staff_id}
+                                    </span>
+                                  )}
                                   {isNewCenter && (
                                     <span className="bg-green-500 text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-widest shadow-md shadow-green-500/30 flex items-center gap-1">
                                       ✨ NEW CENTER
@@ -866,6 +959,11 @@ export default function Dashboard() {
                             {center.name} Center
                             {center.center_no && (
                               <span className="text-xs text-slate-400 font-mono font-bold">({center.center_no})</span>
+                            )}
+                            {isVerifier && center.staff_id && (
+                              <span className="bg-slate-900 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded border border-white/10">
+                                {center.staff_id}
+                              </span>
                             )}
                             {isCenterMatch && (
                               <span className="ml-2 bg-blue-500/20 text-blue-300 text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider border border-blue-500/30">

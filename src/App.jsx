@@ -13,8 +13,10 @@ const AutoLogoutHandler = () => {
       if (sessionStorage.getItem('staffId') || localStorage.getItem('staffId')) {
         sessionStorage.removeItem('staffId');
         sessionStorage.removeItem('staffName');
+        sessionStorage.removeItem('staffRole');
         localStorage.removeItem('staffId');
         localStorage.removeItem('staffName');
+        localStorage.removeItem('staffRole');
         navigate('/login');
       }
     };
