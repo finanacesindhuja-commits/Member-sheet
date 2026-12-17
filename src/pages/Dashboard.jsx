@@ -8,6 +8,18 @@ import { supabase } from '../supabaseClient';
 import PrintableMemberSlip from '../components/PrintableMemberSlip';
 
 const PRINTED_LOANS_STORAGE_KEY = 'printed_loans';
+// All loans disbursed up to 2026-12-17 10:27 AM IST are pre-marked as printed
+const LEGACY_PRINTED_CUTOFF_MS = Date.parse('2026-12-17T04:57:00.000Z');
+
+const isLegacyPrintedLoan = (member) => {
+  const dateStr = member?.credited_at || member?.created_at;
+  if (!dateStr) return false;
+  const raw = String(dateStr).trim();
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    ? Date.parse(`${raw}T00:00:00+05:30`)
+    : Date.parse(raw);
+  return !Number.isNaN(ms) && ms <= LEGACY_PRINTED_CUTOFF_MS;
+};
 
 const loadPrintedLoanIds = () => {
   try {
@@ -165,6 +177,7 @@ export default function Dashboard() {
 
   const isMemberPrinted = (member) =>
     Boolean(member?._printed) ||
+    isLegacyPrintedLoan(member) ||
     printedLoanIds.some((id) => String(id) === String(member?.id));
 
   const markMemberAsPrinted = useCallback((loanId) => {
@@ -277,7 +290,7 @@ export default function Dashboard() {
   };
 
   const handleResetPrintHistory = () => {
-    if (window.confirm('Reset printed history? All members\' print checkboxes will be cleared and recently added members will show with the "NEW" badge again.')) {
+    if (window.confirm('Reset recent printed history? Checkboxes for loans disbursed after 17/12/2026 10:27 AM will be cleared and marked "NEW" again.')) {
       localStorage.removeItem(PRINTED_LOANS_STORAGE_KEY);
       setPrintedLoanIds([]);
       setMembers(prev => prev.map(m => ({ ...m, _printed: false })));
